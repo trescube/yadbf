@@ -21,10 +21,10 @@ class YADBF extends Transform {
   }
 
   _final(callback) {
-    if (!this.header) {
-      const numberOfBytes = this.unconsumedBytes ? this.unconsumedBytes.length : 0;
-
-      this.destroy(`Unable to parse first 32 bytes from header, found ${numberOfBytes} byte(s)`);
+    // Older Node versions may call _final after _transform already rejected a complete header.
+    if (!this.header && !hasEnoughBytesForHeader(this.unconsumedBytes)) {
+      const numberOfBytes = this.unconsumedBytes.length;
+      return callback(new Error(`Unable to parse first 32 bytes from header, found ${numberOfBytes} byte(s)`));
     }
 
     return callback();
@@ -53,8 +53,7 @@ class YADBF extends Transform {
         this.unconsumedBytes = this.unconsumedBytes.slice(this.header.numberOfHeaderBytes);
 
       } catch (err) {
-        this.destroy(err);
-        return callback();
+        return callback(err);
       }
     }
 
@@ -83,8 +82,7 @@ class YADBF extends Transform {
         this.unconsumedBytes = this.unconsumedBytes.slice(recordSizedChunk.length);
 
       } catch (err) {
-        this.destroy(err);
-        return callback();
+        return callback(err);
       }
 
     }
@@ -92,9 +90,9 @@ class YADBF extends Transform {
     // if all the records have been emitted, proceed with shutdown
     if (allRecordsHaveBeenProcessed(this.header.numberOfRecords, this.totalRecordCount) &&
         aSingleByteRemains(this.unconsumedBytes)) {
-      // throw an error if the last byte isn't the expected EOF marker
+      // report an error if the last byte isn't the expected EOF marker
       if (!firstByteIsEOFMarker(this.unconsumedBytes)) {
-        this.destroy('Last byte of file is not end-of-file marker');
+        return callback(new Error('Last byte of file is not end-of-file marker'));
       }
 
       // otherwise clear up unconsumedBytes and signal end-of-stream
