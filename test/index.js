@@ -259,6 +259,34 @@ class Record {
   }
 }
 
+describe('stream error callbacks', () => {
+  const invalidRecord = new Record.Builder().deleted('#').build();
+  const cases = [
+    [new DBF.Builder().version(0x02).build(), 'Unsupported version: 2'],
+    [new DBF.Builder().record(invalidRecord).build(), 'Invalid deleted record value: #'],
+    [new DBF.Builder().endOfFile(0x1b).build(), 'Last byte of file is not end-of-file marker']
+  ];
+
+  cases.forEach(([dbf, message]) => {
+    it(`should pass the same error to write and emit it once: ${message}`, done => {
+      const parser = new YADBF();
+      const errors = [];
+      parser.on('error', err => errors.push(err));
+      parser.write(dbf.buffer, err => {
+        // The error event can come before or after the write callback.
+        setImmediate(() => {
+          assert.ok(err instanceof Error);
+          assert.strictEqual(err.message, message);
+          assert.strictEqual(errors.length, 1);
+          assert.strictEqual(errors[0], err);
+          done();
+        });
+      });
+      parser.end();
+    });
+  });
+});
+
 describe('header parsing', () => {
   describe('insufficient header bytes', () => {
     it('no header should emit error', done => {
@@ -268,7 +296,8 @@ describe('header parsing', () => {
       readableStream
         .pipe(new YADBF())
         .on('error', err => {
-          assert.equal(err, 'Unable to parse first 32 bytes from header, found 0 byte(s)');
+          assert.ok(err instanceof Error);
+          assert.strictEqual(err.message, 'Unable to parse first 32 bytes from header, found 0 byte(s)');
           done();
         })
         .on('header', assert.fail.bind(null, 'no header event should have been emitted'))
@@ -286,7 +315,8 @@ describe('header parsing', () => {
       readableStream
         .pipe(new YADBF())
         .on('error', err => {
-          assert.equal(err, 'Unable to parse first 32 bytes from header, found 31 byte(s)');
+          assert.ok(err instanceof Error);
+          assert.strictEqual(err.message, 'Unable to parse first 32 bytes from header, found 31 byte(s)');
           done();
         })
         .on('header', assert.fail.bind(null, 'no header event should have been emitted'))
@@ -894,7 +924,7 @@ describe('record parsing', () => {
         .on('header', header => assert.ok('header was emitted'))
         .on('data', record => assert.ok('record was emitted'))
         .on('error', err => {
-          assert.equal(err, 'Last byte of file is not end-of-file marker');
+          assert.strictEqual(err.message, 'Last byte of file is not end-of-file marker');
           done();
         });
     });
@@ -921,7 +951,7 @@ describe('record parsing', () => {
         .on('header', header => assert.ok('header was emitted'))
         .on('data', record => assert.ok('record was emitted'))
         .on('error', err => {
-          assert.equal(err, 'Last byte of file is not end-of-file marker');
+          assert.strictEqual(err.message, 'Last byte of file is not end-of-file marker');
           done();
         });
     });
