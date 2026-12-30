@@ -215,6 +215,9 @@ function parseHeader(buffer) {
 
   // there are 32 bytes per header field + 1 byte for terminator + 32 bytes for the initial header
   const numberOfFields = (numberOfHeaderBytes-32-1)/32;
+  if (numberOfFields > 255) {
+    throw new Error(`Too many fields: ${numberOfFields} (maximum 255)`);
+  }
 
   const fieldBytes = buffer.slice(32, numberOfHeaderBytes);
   // emit an error if the header bytes does not end with 0x0D (per spec)

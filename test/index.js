@@ -420,6 +420,46 @@ describe('header parsing', () => {
     });
   });
 
+  describe('number of fields', () => {
+    function buildDBF(count) {
+      const dbf = new DBF.Builder();
+      const record = new Record.Builder();
+      for (let i = 1; i <= count; i += 1) {
+        const field = new Field.Builder(`field${i}`, 'L').build();
+        dbf.field(field);
+        record.field('T', field);
+      }
+      return dbf.record(record.build()).build();
+    }
+
+    it('should parse a record with 255 fields', done => {
+      const records = [];
+      new YADBF()
+        .on('error', done)
+        .on('data', record => records.push(record))
+        .on('end', () => {
+          assert.strictEqual(records.length, 1);
+          assert.strictEqual(records[0].field255, true);
+          done();
+        })
+        .end(buildDBF(255).buffer);
+    });
+
+    it('256 fields should emit an error before any header or record', done => {
+      const events = [];
+      new YADBF()
+        .on('header', () => events.push('header'))
+        .on('data', () => events.push('data'))
+        .on('end', () => done(new Error('Parser accepted 256 fields')))
+        .on('error', err => {
+          assert.strictEqual(err.message, 'Too many fields: 256 (maximum 255)');
+          assert.deepStrictEqual(events, []);
+          done();
+        })
+        .end(buildDBF(256).buffer);
+    });
+  });
+
   it('last byte of header not equal to 0x0D should emit error', done => {
     const dbf = new DBF.Builder().fieldDescriptorArrayTerminator(0x0C).build();
 
