@@ -43,6 +43,16 @@ fs.createReadStream('file.dbf')
   });
 ```
 
+## Try it without a DBF file
+
+From the repository root, after installing the dependencies, run:
+
+```bash
+node examples/round-trip.js
+```
+
+The [example](examples/round-trip.js) builds a small dBASE III file in memory, passes it to YADBF and checks that the two names round-trip. It prints `[ 'Ada', 'Grace' ]` without writing any files.
+
 ## Options
 
 The following options are available and can be passed to the constructor in a single object parameter:
